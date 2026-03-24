@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexus Hunter</title>
+<style>
+:root {
+  --bg:      #0d1117; --surface: #161b22; --surface2: #1c2128;
+  --border:  #30363d; --border2: #21262d;
+  --text:    #e6edf3; --muted:   #8b949e; --muted2: #6e7681;
+  --accent:  #58a6ff; --green:   #3fb950; --yellow: #d29922;
+  --red:     #f85149; --purple:  #bc8cff; --orange: #ffa657;
+  --teal:    #39d353; --pink:    #ff7b72;
+  --r: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
+a { color: inherit; text-decoration: none; }
+button { cursor: pointer; font-family: inherit; }
+
+/* ── Header ── */
+header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 24px; height: 56px; display: flex; align-items: center;
+  justify-content: space-between; position: sticky; top: 0; z-index: 100;
+}
+.logo { font-size: 17px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; letter-spacing: -.3px; }
+.header-right { display: flex; align-items: center; gap: 20px; }
+.hstats { display: flex; gap: 16px; }
+.hstat { text-align: center; }
+.hstat-n { font-size: 19px; font-weight: 700; line-height: 1; }
+.hstat-l { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.c-blue { color: var(--accent); } .c-green { color: var(--green); }
+.c-yellow { color: var(--yellow); } .c-red { color: var(--red); }
+.c-purple { color: var(--purple); }
+
+/* Bot status pill */
+.bot-pill {
+  display: flex; align-items: center; gap: 6px; padding: 5px 10px;
+  border: 1px solid var(--border); border-radius: 20px; font-size: 12px; color: var(--muted);
+}
+.bot-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted2); }
+.bot-dot.running { background: var(--green); animation: blink 1.2s infinite; }
+.bot-dot.scheduled { background: var(--accent); }
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:.3; } }
+
+/* Login warning */
+.login-warn {
+  display: none; background: rgba(210,153,34,.1); border-bottom: 1px solid var(--yellow);
+  padding: 10px 24px; font-size: 13px; gap: 8px; align-items: center;
+}
+.login-warn b { color: var(--yellow); }
+.login-warn code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.warn-close { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 16px; }
+
+/* ── Layout ── */
+.layout { display: flex; min-height: calc(100vh - 56px); }
+aside { width: 248px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+main { flex: 1; padding: 20px 24px; overflow: auto; min-width: 0; }
+
+/* ── Sidebar ── */
+.sb-title { font-size: 10px; font-weight: 600; color: var(--muted2); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 6px; padding: 0 6px; }
+
+.filter-list { display: flex; flex-direction: column; gap: 2px; }
+.fi {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+  border-radius: 6px; background: none; border: none; color: var(--muted);
+  font-size: 13px; text-align: left; width: 100%; transition: all .15s;
+}
+.fi:hover { background: rgba(88,166,255,.07); color: var(--text); }
+.fi.active { background: rgba(88,166,255,.12); color: var(--accent); }
+.fi-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.fi-count { margin-left: auto; font-size: 11px; color: var(--muted2); background: var(--bg); padding: 1px 5px; border-radius: 8px; }
+
+/* Area chips */
+.area-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px;
+  border-radius: 6px; font-size: 12px; font-weight: 500; border: none;
+  background: var(--bg); color: var(--muted); transition: all .15s; width: 100%;
+  margin-bottom: 2px;
+}
+.area-chip:hover { color: var(--text); }
+.area-chip.active { color: #000; }
+.ac-cyber   { --ac: var(--red);    } .ac-cyber.active   { background: var(--red);    }
+.ac-dev     { --ac: var(--accent); } .ac-dev.active     { background: var(--accent); }
+.ac-devops  { --ac: var(--orange); } .ac-devops.active  { background: var(--orange); }
+.ac-data    { --ac: var(--purple); } .ac-data.active    { background: var(--purple); }
+.ac-ti-geral { --ac: var(--teal); } .ac-ti-geral.active { background: var(--teal); color: #000 !important; }
+.area-chip:not(.active) { border: 1px solid var(--ac, var(--border)); color: var(--ac, var(--muted)); }
+
+select.sb-select, input.sb-input {
+  width: 100%; background: var(--bg); border: 1px solid var(--border2); color: var(--text);
+  padding: 6px 8px; border-radius: 6px; font-size: 12px; outline: none;
+}
+select.sb-select:focus, input.sb-input:focus { border-color: var(--accent); }
+.sb-label { font-size: 11px; color: var(--muted2); margin-bottom: 3px; margin-top: 8px; display: block; padding: 0 2px; }
+
+/* Next run box */
+.next-run-box {
+  background: var(--bg); border: 1px solid var(--border2); border-radius: var(--r);
+  padding: 10px 12px; margin-top: auto;
+}
+.nr-label { font-size: 11px; color: var(--muted2); text-transform: uppercase; letter-spacing: .08em; }
+.nr-time { font-size: 13px; color: var(--text); margin-top: 3px; font-weight: 500; }
+.nr-countdown { font-size: 12px; color: var(--accent); margin-top: 2px; }
+.nr-last { font-size: 11px; color: var(--muted); margin-top: 6px; border-top: 1px solid var(--border2); padding-top: 6px; line-height: 1.5; }
+
+/* ── Toolbar ── */
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.search-wrap { position: relative; flex: 1; max-width: 360px; }
+.search-wrap svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); opacity: .4; pointer-events: none; }
+.search-input {
+  width: 100%; background: var(--surface); border: 1px solid var(--border);
+  color: var(--text); padding: 7px 10px 7px 30px; border-radius: var(--r);
+  font-size: 13px; outline: none;
+}
+.search-input:focus { border-color: var(--accent); }
+.sort-sel {
+  background: var(--surface); border: 1px solid var(--border); color: var(--text);
+  padding: 7px 10px; border-radius: var(--r); font-size: 13px; outline: none;
+}
+.result-info { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* ── Job cards ── */
+.jobs-list { display: flex; flex-direction: column; gap: 8px; }
+
+.job-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 14px 16px; cursor: pointer; transition: border-color .15s, background .15s;
+  display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: start;
+}
+.job-card:hover { border-color: var(--accent); background: var(--surface2); }
+
+/* Score badge */
+.score-badge {
+  width: 44px; height: 44px; border-radius: var(--r); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; flex-shrink: 0;
+}
+.score-badge .sn { font-size: 17px; font-weight: 700; line-height: 1; }
+.score-badge .sl { font-size: 9px; opacity: .7; margin-top: 1px; }
+.sb-high   { background: rgba(63,185,80,.15);  color: var(--green);  }
+.sb-mid    { background: rgba(210,153,34,.15); color: var(--yellow); }
+.sb-low    { background: rgba(248,81,73,.1);   color: var(--red);    }
+.sb-none   { background: var(--border2);        color: var(--muted);  }
+
+/* Card body */
+.card-body { min-width: 0; }
+.card-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-sub { color: var(--muted); font-size: 12px; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.card-sub-sep { color: var(--border); }
+
+/* Tags row */
+.card-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.tag {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px;
+  border-radius: 4px; font-size: 11px; font-weight: 500;
+}
+.tag-area-cyber   { background: rgba(248,81,73,.1);   color: var(--red);    }
+.tag-area-dev     { background: rgba(88,166,255,.1);  color: var(--accent); }
+.tag-area-devops  { background: rgba(255,166,87,.1);  color: var(--orange); }
+.tag-area-data    { background: rgba(188,140,255,.1); color: var(--purple); }
+.tag-area-ti-geral { background: rgba(57,211,83,.1); color: var(--teal); }
+.tag-area-outro   { background: rgba(139,148,158,.1); color: var(--muted); }
+.tag-level  { background: rgba(210,153,34,.1);  color: var(--yellow); }
+.tag-remote { background: rgba(63,185,80,.1);   color: var(--green);  }
+.tag-hybrid { background: rgba(88,166,255,.1);  color: var(--accent); }
+.tag-onsite { background: rgba(248,81,73,.08);  color: var(--red);    }
+.tag-clt    { background: rgba(63,185,80,.1);   color: var(--green);  }
+.tag-pj     { background: rgba(255,166,87,.1);  color: var(--orange); }
+.tag-easy   { background: rgba(188,140,255,.1); color: var(--purple); }
+.tag-source { background: rgba(139,148,158,.1); color: var(--muted);  }
+.tag-skill  { background: var(--border2);        color: var(--muted);  }
+.tag-english { background: rgba(57,211,83,.1);  color: var(--teal);   }
+
+/* Skills strip */
+.card-skills { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* Card right */
+.card-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.ustatus-pill {
+  padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  border: 1px solid transparent; white-space: nowrap;
+  transition: all .15s;
+}
+.ustatus-pill:hover { filter: brightness(1.15); }
+.card-age { font-size: 11px; color: var(--muted2); }
+
+/* ── Empty ── */
+.empty { text-align: center; padding: 70px 20px; color: var(--muted); }
+.empty-icon { font-size: 44px; margin-bottom: 12px; }
+.empty h3 { font-size: 16px; color: var(--text); margin-bottom: 6px; }
+
+/* ── Pagination ── */
+.pagination { display: flex; justify-content: center; gap: 6px; margin-top: 20px; }
+.pg-btn {
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+  padding: 5px 11px; border-radius: 6px; font-size: 13px; transition: all .15s;
+}
+.pg-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.pg-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+.pg-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ── Modal ── */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.overlay.open { opacity: 1; pointer-events: all; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 720px; max-height: 88vh; overflow-y: auto; }
+.modal-head { padding: 20px 24px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.modal-title-line { flex: 1; min-width: 0; }
+.modal-title { font-size: 18px; font-weight: 700; line-height: 1.3; }
+.modal-company { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.modal-close { background: none; border: none; color: var(--muted); font-size: 20px; padding: 4px; flex-shrink: 0; }
+.modal-close:hover { color: var(--text); }
+.modal-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 20px; }
+.ms-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+
+/* Score bar */
+.score-bar-wrap { display: flex; align-items: center; gap: 12px; }
+.score-big { font-size: 28px; font-weight: 700; line-height: 1; width: 48px; text-align: center; }
+.score-bar { flex: 1; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--red) 0%, var(--yellow) 50%, var(--green) 100%); position: relative; }
+.score-marker { position: absolute; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); border: 2px solid var(--bg); transform: translateX(-50%); }
+.score-label { font-size: 11px; color: var(--muted); width: 16px; text-align: right; }
+.reasoning-text { font-size: 13px; line-height: 1.65; color: var(--muted); margin-top: 10px; }
+
+/* Meta grid */
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.meta-cell { background: var(--bg); border: 1px solid var(--border2); border-radius: 6px; padding: 8px 10px; }
+.meta-cell-label { font-size: 10px; color: var(--muted2); text-transform: uppercase; letter-spacing: .07em; }
+.meta-cell-value { font-size: 13px; font-weight: 500; margin-top: 2px; }
+
+/* Skills in modal */
+.skills-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Description */
+.desc-text { font-size: 13px; line-height: 1.7; color: var(--muted); white-space: pre-wrap; max-height: 220px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border2); border-radius: 6px; padding: 12px; }
+
+/* Cover letter */
+.cover-box { background: var(--bg); border: 1px solid var(--border2); border-radius: 6px; padding: 12px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+
+/* Status actions */
+.status-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sa-btn { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 13px; transition: all .15s; }
+.sa-btn:hover { border-color: var(--accent); color: var(--accent); }
+.sa-btn.active-status { font-weight: 600; }
+.sa-open { color: var(--accent); border-color: var(--accent); }
+
+/* ── Toast ── */
+.toasts { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 7px; z-index: 300; }
+.toast { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; font-size: 13px; min-width: 200px; display: flex; align-items: center; gap: 8px; animation: slide-in .2s ease; }
+.toast.ok  { border-color: var(--green); }
+.toast.err { border-color: var(--red);   }
+.toast.inf { border-color: var(--accent); }
+@keyframes slide-in { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">🎯 Nexus Hunter</div>
+  <div class="header-right">
+    <div class="hstats">
+      <div class="hstat"><div class="hstat-n c-blue"   id="h-total">—</div><div class="hstat-l">Total</div></div>
+      <div class="hstat"><div class="hstat-n c-green"  id="h-approved">—</div><div class="hstat-l">Aprovadas</div></div>
+      <div class="hstat"><div class="hstat-n c-yellow" id="h-applied">—</div><div class="hstat-l">Aplicadas</div></div>
+      <div class="hstat"><div class="hstat-n c-purple" id="h-pending">—</div><div class="hstat-l">Pendentes</div></div>
+    </div>
+    <div class="bot-pill" id="bot-pill">
+      <div class="bot-dot" id="bot-dot"></div>
+      <span id="bot-pill-text">—</span>
+    </div>
+  </div>
+</header>
+
+<!-- Login warning banner -->
+<div class="login-warn" id="login-warn">
+  ⚠️ <span><b>LinkedIn precisa de autenticação.</b> Login automático falhou. Defina <code>HEADLESS=false</code> no .env, rode <code>npm start</code> e faça login manualmente. Após isso, troque de volta para <code>HEADLESS=true</code>.</span>
+  <button class="warn-close" onclick="this.parentElement.style.display='none'">✕</button>
+</div>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside>
+
+    <!-- Status IA -->
+    <div>
+      <div class="sb-title">Status IA</div>
+      <div class="filter-list" id="status-filters">
+        <button class="fi active" data-f="status" data-v="">
+          <span class="fi-dot" style="background:var(--muted)"></span>Todas
+          <span class="fi-count" id="cnt-all">0</span>
+        </button>
+        <button class="fi" data-f="status" data-v="approved">
+          <span class="fi-dot" style="background:var(--green)"></span>Aprovadas
+          <span class="fi-count" id="cnt-approved">0</span>
+        </button>
+        <button class="fi" data-f="status" data-v="pending">
+          <span class="fi-dot" style="background:var(--yellow)"></span>Pendentes
+          <span class="fi-count" id="cnt-pending">0</span>
+        </button>
+        <button class="fi" data-f="status" data-v="rejected">
+          <span class="fi-dot" style="background:var(--red)"></span>Rejeitadas
+          <span class="fi-count" id="cnt-rejected">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Meu status -->
+    <div>
+      <div class="sb-title">Meu Status</div>
+      <div class="filter-list">
+        <button class="fi" data-f="userStatus" data-v=""><span class="fi-dot" style="background:var(--muted)"></span>Qualquer</button>
+        <button class="fi" data-f="userStatus" data-v="interesse"><span class="fi-dot" style="background:var(--accent)"></span>Interesse</button>
+        <button class="fi" data-f="userStatus" data-v="aplicado"><span class="fi-dot" style="background:var(--green)"></span>Aplicado</button>
+        <button class="fi" data-f="userStatus" data-v="entrevista"><span class="fi-dot" style="background:var(--purple)"></span>Entrevista</button>
+        <button class="fi" data-f="userStatus" data-v="rejeitado"><span class="fi-dot" style="background:var(--red)"></span>Rejeitado</button>
+      </div>
+    </div>
+
+    <!-- Área -->
+    <div>
+      <div class="sb-title">Área</div>
+      <button class="area-chip ac-cyber"    data-f="area" data-v="cyber">🔐 Cibersegurança</button>
+      <button class="area-chip ac-dev"      data-f="area" data-v="dev">💻 Desenvolvimento</button>
+      <button class="area-chip ac-devops"   data-f="area" data-v="devops">⚙️ DevOps / Cloud</button>
+      <button class="area-chip ac-data"     data-f="area" data-v="data">📊 Data / BI</button>
+      <button class="area-chip ac-ti-geral" data-f="area" data-v="ti-geral">🖥️ TI Geral</button>
+    </div>
+
+    <!-- Filtros extras -->
+    <div>
+      <div class="sb-title">Filtros</div>
+
+      <label class="sb-label">Score mínimo</label>
+      <select class="sb-select" id="f-minscore">
+        <option value="">Qualquer</option>
+        <option value="9">9+  excelente</option>
+        <option value="7">7+  aprovada</option>
+        <option value="5">5+  considerável</option>
+      </select>
+
+      <label class="sb-label">Modelo</label>
+      <select class="sb-select" id="f-workmodel">
+        <option value="">Qualquer</option>
+        <option value="remoto">Remoto</option>
+        <option value="híbrido">Híbrido</option>
+        <option value="presencial">Presencial</option>
+      </select>
+
+      <label class="sb-label">Fonte</label>
+      <select class="sb-select" id="f-source">
+        <option value="">Qualquer</option>
+        <option value="linkedin">LinkedIn</option>
+        <option value="gupy">Gupy</option>
+        <option value="google-dork">Google Dork</option>
+        <option value="greenhouse">Greenhouse</option>
+        <option value="lever">Lever</option>
+      </select>
+    </div>
+
+    <!-- Próxima execução -->
+    <div class="next-run-box" id="next-run-box">
+      <div class="nr-label">🤖 Bot agendado</div>
+      <div class="nr-time" id="nr-time">Carregando...</div>
+      <div class="nr-countdown" id="nr-countdown"></div>
+      <div class="nr-last" id="nr-last"></div>
+    </div>
+
+  </aside>
+
+  <!-- Main -->
+  <main>
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input class="search-input" type="text" placeholder="Buscar título, empresa, skill..." id="search-input">
+      </div>
+      <select class="sort-sel" id="sort-sel">
+        <option value="score">Maior score</option>
+        <option value="recent">Mais recentes</option>
+      </select>
+      <span class="result-info" id="result-info">—</span>
+    </div>
+
+    <div class="jobs-list" id="jobs-list">
+      <div class="empty"><div class="empty-icon">⏳</div><h3>Carregando vagas...</h3></div>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="overlay" id="overlay" onclick="maybeClose(event)">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <div class="modal-title-line">
+        <div class="modal-title" id="m-title">—</div>
+        <div class="modal-company" id="m-company">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Tags -->
+      <div><div class="ms-title">Detalhes</div>
+        <div class="card-tags" id="m-tags"></div>
+      </div>
+
+      <!-- Meta grid -->
+      <div><div class="ms-title">Informações</div>
+        <div class="meta-grid" id="m-meta"></div>
+      </div>
+
+      <!-- Score IA -->
+      <div id="m-score-section">
+        <div class="ms-title">Avaliação IA</div>
+        <div class="score-bar-wrap">
+          <div class="score-big" id="m-score-n">—</div>
+          <div class="score-bar"><div class="score-marker" id="m-score-marker"></div></div>
+          <div class="score-label">10</div>
+        </div>
+        <div class="reasoning-text" id="m-reasoning"></div>
+      </div>
+
+      <!-- Top skills -->
+      <div id="m-skills-section" style="display:none">
+        <div class="ms-title">Skills detectadas</div>
+        <div class="skills-wrap" id="m-skills"></div>
+      </div>
+
+      <!-- Descrição -->
+      <div><div class="ms-title">Descrição completa</div>
+        <div class="desc-text" id="m-desc">—</div>
+      </div>
+
+      <!-- Carta IA -->
+      <div id="m-cover-section" style="display:none">
+        <div class="ms-title">Carta de apresentação (gerada pela IA)</div>
+        <div class="cover-box" id="m-cover"></div>
+      </div>
+
+      <!-- Meu status -->
+      <div><div class="ms-title">Meu status</div>
+        <div class="status-actions" id="m-actions"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Toasts -->
+<div class="toasts" id="toasts"></div>
+
+<script>
+const API = '/api/jobs';
+
+// ─── Estado ───────────────────────────────────────────────────────────────────
+const F = { status:'', userStatus:'', area:'', workModel:'', source:'', minScore:'', search:'' };
+let page = 1, totalPages = 1, activeJob = null;
+
+// ─── User status config ───────────────────────────────────────────────────────
+const US = {
+  novo:       { label:'Novo',       c:'var(--muted)',   bg:'rgba(139,148,158,.1)' },
+  interesse:  { label:'Interesse',  c:'var(--accent)',  bg:'rgba(88,166,255,.12)' },
+  aplicado:   { label:'Aplicado',   c:'var(--green)',   bg:'rgba(63,185,80,.12)'  },
+  entrevista: { label:'Entrevista', c:'var(--purple)',  bg:'rgba(188,140,255,.12)'},
+  rejeitado:  { label:'Rejeitado',  c:'var(--red)',     bg:'rgba(248,81,73,.12)'  },
+  ignorado:   { label:'Ignorado',   c:'var(--border)',  bg:'rgba(48,54,61,.4)'    },
+};
+
+// ─── Area config ─────────────────────────────────────────────────────────────
+const AREA_TAGS = {
+  cyber:    { icon:'🔐', label:'Cyber',     cls:'tag-area-cyber'    },
+  dev:      { icon:'💻', label:'Dev',       cls:'tag-area-dev'      },
+  devops:   { icon:'⚙️', label:'DevOps',    cls:'tag-area-devops'   },
+  data:     { icon:'📊', label:'Data/BI',   cls:'tag-area-data'     },
+  'ti-geral':{ icon:'🖥️', label:'TI Geral', cls:'tag-area-ti-geral' },
+  outro:    { icon:'💼', label:'Tech',      cls:'tag-area-outro'    },
+};
+
+// ─── Fetch ────────────────────────────────────────────────────────────────────
+async function api(path, opts={}) {
+  try {
+    const r = await fetch(path, { headers: {'Content-Type':'application/json'}, ...opts });
+    return r.json();
+  } catch { return { success: false }; }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const esc = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function timeAgo(d) {
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 60) return 'agora';
+  if (s < 3600) return `há ${Math.floor(s/60)}min`;
+  if (s < 86400) return `há ${Math.floor(s/3600)}h`;
+  return `há ${Math.floor(s/86400)}d`;
+}
+
+function toast(msg, type='inf') {
+  const c = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${type==='ok'?'✅':type==='err'?'❌':'ℹ️'}</span>${esc(msg)}`;
+  c.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function scoreClass(s) {
+  if (s == null) return 'sb-none';
+  if (s >= 7) return 'sb-high';
+  if (s >= 5) return 'sb-mid';
+  return 'sb-low';
+}
+
+// Extrai area/level/contract/remote/skills a partir dos dados do job
+function computeTags(job) {
+  const t = (job.title + ' ' + job.description).toLowerCase();
+
+  // Area
+  const area =
+    /pentest|soc\b|blue.team|red.team|segurança.da.informação|cibersegurança|cybersecurity|infosec|grc\b|devsecops|appsec|vulnerabilid|threat.intel/i.test(t) ? 'cyber' :
+    /desenvolvedor|developer|frontend|backend|fullstack|react|angular|vue|node|python|java|mobile|android|ios|flutter|software.eng/i.test(t) ? 'dev' :
+    /devops|sre\b|kubernetes|k8s|docker|terraform|cloud|aws|azure|gcp|infra/i.test(t) ? 'devops' :
+    /dados|data.eng|data.sci|data.anal|cientista.de.dados|machine.learning|bi\b|business.intel|analytics|ml\b/i.test(t) ? 'data' :
+    /analista.de.(ti|sistemas|suporte|redes)|help.desk|service.desk|network|qa\b|quality.assur/i.test(t) ? 'ti-geral' : 'outro';
+
+  // Level
+  const level =
+    /estágio|estagio|intern/i.test(t)  ? 'Estágio' :
+    /\bjunior\b|\bjr\.?\b/i.test(t)    ? 'Junior'  :
+    /\bpleno\b|\bpl\.?\b/i.test(t)     ? 'Pleno'   : null;
+
+  // Contract
+  const hasCLT = /\bCLT\b/.test(job.description);
+  const hasPJ  = /\bPJ\b|pessoa.jurídica/i.test(job.description);
+  const contract = hasCLT && hasPJ ? 'CLT/PJ' : hasCLT ? 'CLT' : hasPJ ? 'PJ' : null;
+
+  // Skills
+  const SKILLS = [
+    ['Python','python'],['JavaScript','javascript|js\\b'],['TypeScript','typescript'],
+    ['React','\\breact\\b'],['Node.js','node\\.?js'],['Angular','\\bangular\\b'],
+    ['Vue','\\bvue\\b'],['Java','\\bjava\\b(?!script)'],['Docker','docker'],
+    ['K8s','kubernetes|k8s'],['AWS','\\baws\\b'],['Azure','\\bazure\\b'],['GCP','\\bgcp\\b'],
+    ['Terraform','terraform'],['Linux','linux'],['SQL','\\bsql\\b'],['Git','\\bgit\\b'],
+    ['SIEM','\\bsiem\\b'],['Splunk','splunk'],['Burp Suite','burp.suite'],
+    ['CI/CD','ci/cd|pipeline'],['Flutter','flutter'],['Spark','\\bspark\\b|databricks'],
+    ['Power BI','power.?bi'],['Python','python'],['Go','\\bgolang\\b|\\bgo\\b'],
+    ['Rust','\\brust\\b'],['C#','c#|\\.net'],
+  ];
+  const skills = [...new Set(SKILLS.filter(([,rx]) => new RegExp(rx,'i').test(t)).map(([n])=>n))].slice(0,6);
+
+  return { area, level, contract, skills };
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  const d = await api(`${API}/meta/stats`);
+  if (!d.success) return;
+  const s = d.data;
+  document.getElementById('h-total').textContent    = s.total    ?? '—';
+  document.getElementById('h-approved').textContent = s.approved ?? '—';
+  document.getElementById('h-applied').textContent  = s.applied  ?? '—';
+  document.getElementById('h-pending').textContent  = s.pending  ?? '—';
+  document.getElementById('cnt-all').textContent      = s.total    ?? 0;
+  document.getElementById('cnt-approved').textContent = s.approved ?? 0;
+  document.getElementById('cnt-pending').textContent  = s.pending  ?? 0;
+  document.getElementById('cnt-rejected').textContent = s.rejected ?? 0;
+
+  // Last run
+  const lr = s.lastRun;
+  const nrLast = document.getElementById('nr-last');
+  if (lr) {
+    const date = new Date(lr.startedAt).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    const ok = lr.status === 'completed';
+    nrLast.innerHTML = `<b>Última:</b> ${date}<br>${ok ? '✅ '+lr.jobsFound+' vagas encontradas' : '❌ '+(lr.errorMessage?.slice(0,40)??'falhou')}`;
+  } else {
+    nrLast.textContent = 'Nenhuma varredura ainda.';
+  }
+}
+
+// ─── Bot status ───────────────────────────────────────────────────────────────
+let nextRunDate = null;
+let countdownTimer = null;
+
+async function loadBotStatus() {
+  const d = await api(`${API}/meta/bot-status`);
+  if (!d.success) return;
+  const { running, nextRun, needsManualLogin } = d.data;
+
+  const dot  = document.getElementById('bot-dot');
+  const pill = document.getElementById('bot-pill-text');
+  const warn = document.getElementById('login-warn');
+
+  warn.style.display = needsManualLogin ? 'flex' : 'none';
+
+  if (running) {
+    dot.className  = 'bot-dot running';
+    pill.textContent = 'Rodando agora...';
+    document.getElementById('nr-time').textContent = 'Rodando agora...';
+  } else if (nextRun) {
+    dot.className  = 'bot-dot scheduled';
+    nextRunDate    = new Date(nextRun);
+    const fmt = nextRunDate.toLocaleString('pt-BR', {weekday:'short',hour:'2-digit',minute:'2-digit'});
+    pill.textContent = `Próxima: ${fmt}`;
+    document.getElementById('nr-time').textContent = nextRunDate.toLocaleString('pt-BR',{weekday:'long',hour:'2-digit',minute:'2-digit'});
+    startCountdown();
+  } else {
+    dot.className  = 'bot-dot';
+    pill.textContent = 'Agendador desativado';
+    document.getElementById('nr-time').textContent = 'Desativado';
+  }
+}
+
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  const el = document.getElementById('nr-countdown');
+  function tick() {
+    if (!nextRunDate) return;
+    const diff = nextRunDate - Date.now();
+    if (diff <= 0) { el.textContent = 'Em breve...'; return; }
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    el.textContent = h > 0 ? `em ${h}h ${m}min` : m > 0 ? `em ${m}min ${s}s` : `em ${s}s`;
+  }
+  tick();
+  countdownTimer = setInterval(tick, 1000);
+}
+
+// ─── Jobs ─────────────────────────────────────────────────────────────────────
+async function loadJobs(p=1) {
+  page = p;
+  const params = new URLSearchParams({ page, limit: 20 });
+  Object.entries(F).forEach(([k,v]) => { if (v) params.set(k,v); });
+
+  const data = await api(`${API}?${params}`);
+  if (!data.success) { toast('Erro ao carregar vagas','err'); return; }
+
+  totalPages = data.pages || 1;
+  document.getElementById('result-info').textContent = `${data.total} vaga${data.total!==1?'s':''}`;
+  renderJobs(data.jobs);
+  renderPagination();
+}
+
+function renderJobs(jobs) {
+  const list = document.getElementById('jobs-list');
+  if (!jobs.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">🔍</div><h3>Nenhuma vaga encontrada</h3><p style="color:var(--muted);margin-top:6px">Ajuste os filtros ou aguarde a próxima varredura automática.</p></div>`;
+    return;
+  }
+
+  list.innerHTML = jobs.map(job => {
+    const score  = job.aiScore;
+    const sCls   = scoreClass(score);
+    const sLabel = score != null ? score.toFixed(1) : '?';
+    const tags   = computeTags(job);
+    const area   = AREA_TAGS[tags.area] ?? AREA_TAGS.outro;
+    const us     = US[job.userStatus] ?? US.novo;
+
+    // Build tag chips
+    const tagHtml = [
+      `<span class="tag ${area.cls}">${area.icon} ${area.label}</span>`,
+      tags.level  ? `<span class="tag tag-level">${tags.level}</span>` : '',
+      job.workModel === 'remoto'    ? `<span class="tag tag-remote">🏠 Remoto</span>`    :
+      job.workModel === 'híbrido'   ? `<span class="tag tag-hybrid">🔀 Híbrido</span>`   :
+      job.workModel === 'presencial'? `<span class="tag tag-onsite">🏢 Presencial</span>` : '',
+      tags.contract ? `<span class="tag tag-${tags.contract.toLowerCase().replace('/','')}">${tags.contract}</span>` : '',
+      job.hasEasyApply ? `<span class="tag tag-easy">⚡ Easy Apply</span>` : '',
+      job.source && job.source !== 'linkedin' ? `<span class="tag tag-source">${esc(job.source)}</span>` : '',
+    ].filter(Boolean).join('');
+
+    // Skills strip (top 4)
+    const skillHtml = tags.skills.slice(0,4).map(s => `<span class="tag tag-skill">${s}</span>`).join('');
+
+    return `
+    <div class="job-card" onclick="openModal(${job.id})">
+      <div class="score-badge ${sCls}">
+        <span class="sn">${sLabel}</span>
+        <span class="sl">/10</span>
+      </div>
+      <div class="card-body">
+        <div class="card-title">${esc(job.title)}</div>
+        <div class="card-sub">
+          <span>${esc(job.company)}</span>
+          <span class="card-sub-sep">·</span>
+          <span>${esc(job.location)}</span>
+          ${job.salaryRange ? `<span class="card-sub-sep">·</span><span style="color:var(--green)">${esc(job.salaryRange)}</span>` : ''}
+        </div>
+        <div class="card-tags">${tagHtml}</div>
+        ${skillHtml ? `<div class="card-skills">${skillHtml}</div>` : ''}
+      </div>
+      <div class="card-right">
+        <div class="ustatus-pill" style="color:${us.c};background:${us.bg};border-color:${us.c}20"
+             onclick="cycleStatus(event,${job.id},'${job.userStatus}')">${us.label}</div>
+        <span class="card-age">${timeAgo(job.createdAt)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPagination() {
+  const p = document.getElementById('pagination');
+  if (totalPages <= 1) { p.innerHTML=''; return; }
+  let h = `<button class="pg-btn" ${page===1?'disabled':''} onclick="loadJobs(${page-1})">‹</button>`;
+  const s = Math.max(1,page-2), e = Math.min(totalPages,page+2);
+  if (s>1) h += `<button class="pg-btn" onclick="loadJobs(1)">1</button>${s>2?'<span style="color:var(--muted);padding:0 4px">…</span>':''}`;
+  for (let i=s;i<=e;i++) h += `<button class="pg-btn${i===page?' active':''}" onclick="loadJobs(${i})">${i}</button>`;
+  if (e<totalPages) h += `${e<totalPages-1?'<span style="color:var(--muted);padding:0 4px">…</span>':''}<button class="pg-btn" onclick="loadJobs(${totalPages})">${totalPages}</button>`;
+  h += `<button class="pg-btn" ${page===totalPages?'disabled':''} onclick="loadJobs(${page+1})">›</button>`;
+  p.innerHTML = h;
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+async function openModal(id) {
+  const d = await api(`${API}/${id}`);
+  if (!d.success) { toast('Erro ao carregar vaga','err'); return; }
+  const job = d.data;
+  activeJob = job;
+
+  const tags = computeTags(job);
+  const area = AREA_TAGS[tags.area] ?? AREA_TAGS.outro;
+
+  document.getElementById('m-title').textContent   = job.title;
+  document.getElementById('m-company').textContent = `${job.company} · ${job.location}`;
+
+  // Tags
+  const tagHtml = [
+    `<span class="tag ${area.cls}">${area.icon} ${area.label}</span>`,
+    tags.level    ? `<span class="tag tag-level">${tags.level}</span>`                  : '',
+    job.workModel === 'remoto'     ? `<span class="tag tag-remote">🏠 Remoto</span>`    :
+    job.workModel === 'híbrido'    ? `<span class="tag tag-hybrid">🔀 Híbrido</span>`   :
+    job.workModel === 'presencial' ? `<span class="tag tag-onsite">🏢 Presencial</span>`: '',
+    tags.contract ? `<span class="tag tag-${tags.contract.toLowerCase().replace('/','')}">${tags.contract}</span>` : '',
+    job.hasEasyApply   ? `<span class="tag tag-easy">⚡ Easy Apply</span>`             : '',
+    job.mentionsEnglish? `<span class="tag tag-english">🌍 Inglês ${job.requiredEnglishLevel ?? 'mencionado'}</span>` : '',
+    job.source && job.source !== 'linkedin' ? `<span class="tag tag-source">📍 ${esc(job.source)}</span>` : '',
+  ].filter(Boolean).join('');
+  document.getElementById('m-tags').innerHTML = tagHtml;
+
+  // Meta grid
+  document.getElementById('m-meta').innerHTML = [
+    { label: 'Fonte',       value: job.source ?? 'linkedin' },
+    { label: 'Modelo',      value: job.workModel },
+    { label: 'Tipo',        value: job.jobType !== 'desconhecido' ? job.jobType : '—' },
+    { label: 'Publicada',   value: job.publishedAt ?? '—' },
+    { label: 'Candidatos',  value: job.applicantCount ?? '—' },
+    { label: 'Salário',     value: job.salaryRange ?? 'Não informado' },
+  ].map(({label,value}) => `
+    <div class="meta-cell">
+      <div class="meta-cell-label">${label}</div>
+      <div class="meta-cell-value">${esc(value)}</div>
+    </div>
+  `).join('') + `
+    <div class="meta-cell" style="grid-column:1/-1">
+      <div class="meta-cell-label">URL</div>
+      <div class="meta-cell-value"><a href="${esc(job.url)}" target="_blank" style="color:var(--accent)">Abrir vaga ↗</a></div>
+    </div>`;
+
+  // Score
+  const ms = document.getElementById('m-score-section');
+  if (job.aiScore != null) {
+    ms.style.display = 'block';
+    const sn = document.getElementById('m-score-n');
+    sn.textContent = job.aiScore.toFixed(1);
+    sn.style.color = job.aiScore >= 7 ? 'var(--green)' : job.aiScore >= 5 ? 'var(--yellow)' : 'var(--red)';
+    document.getElementById('m-score-marker').style.left = (job.aiScore / 10 * 100) + '%';
+    document.getElementById('m-reasoning').textContent = job.aiReasoning ?? '';
+  } else { ms.style.display = 'none'; }
+
+  // Skills
+  const ss = document.getElementById('m-skills-section');
+  if (tags.skills.length) {
+    ss.style.display = 'block';
+    document.getElementById('m-skills').innerHTML = tags.skills.map(s => `<span class="tag tag-skill">${s}</span>`).join('');
+  } else { ss.style.display = 'none'; }
+
+  // Description
+  document.getElementById('m-desc').textContent = job.description || 'Sem descrição.';
+
+  // Cover letter
+  const cs = document.getElementById('m-cover-section');
+  if (job.aiDecision === 'approved') {
+    cs.style.display = 'block';
+    document.getElementById('m-cover').textContent = '(A carta de apresentação é gerada na fase de avaliação IA — disponível após a próxima varredura para vagas novas)';
+  } else { cs.style.display = 'none'; }
+
+  renderModalActions(job.userStatus);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function renderModalActions(cur) {
+  const btns = [
+    { s:'interesse',  l:'⭐ Tenho interesse'    },
+    { s:'aplicado',   l:'📤 Já me candidatei'   },
+    { s:'entrevista', l:'🎤 Em entrevista'       },
+    { s:'rejeitado',  l:'❌ Fui rejeitado'       },
+    { s:'ignorado',   l:'🚫 Ignorar vaga'        },
+  ];
+  document.getElementById('m-actions').innerHTML =
+    btns.map(b => `<button class="sa-btn${b.s===cur?' active-status':''}" onclick="setUserStatus('${b.s}')" style="${b.s===cur?`border-color:${(US[b.s]||{}).c};color:${(US[b.s]||{}).c}`:''}">${b.l}</button>`).join('')
+    + `<a href="${activeJob?.url ?? '#'}" target="_blank" class="sa-btn sa-open">🔗 Abrir no LinkedIn</a>`;
+}
+
+function maybeClose(e) { if (e.target === document.getElementById('overlay')) closeModal(); }
+function closeModal() { document.getElementById('overlay').classList.remove('open'); activeJob = null; }
+
+async function setUserStatus(status) {
+  if (!activeJob) return;
+  const d = await api(`${API}/${activeJob.id}/status`, { method:'PATCH', body: JSON.stringify({ userStatus: status }) });
+  if (d.success) {
+    toast(`Status: ${(US[status]||{}).label ?? status}`, 'ok');
+    activeJob.userStatus = status;
+    renderModalActions(status);
+    loadJobs(page); loadStats();
+  } else { toast('Erro ao salvar status','err'); }
+}
+
+async function cycleStatus(e, id, cur) {
+  e.stopPropagation();
+  const order = ['novo','interesse','aplicado','entrevista','rejeitado','ignorado'];
+  const next  = order[(order.indexOf(cur)+1) % order.length];
+  const d = await api(`${API}/${id}/status`, { method:'PATCH', body: JSON.stringify({ userStatus: next }) });
+  if (d.success) { loadJobs(page); loadStats(); }
+}
+
+// ─── Filter wiring ────────────────────────────────────────────────────────────
+document.querySelectorAll('[data-f]').forEach(el => {
+  el.addEventListener('click', () => {
+    const key = el.dataset.f, val = el.dataset.v;
+
+    // Deselect if already active (toggle off)
+    if (el.classList.contains('active') && val !== '') {
+      el.classList.remove('active');
+      F[key] = '';
+    } else {
+      document.querySelectorAll(`[data-f="${key}"]`).forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      F[key] = val;
+    }
+    loadJobs(1);
+  });
+});
+
+document.getElementById('f-minscore').addEventListener('change', e => { F.minScore = e.target.value; loadJobs(1); });
+document.getElementById('f-workmodel').addEventListener('change', e => { F.workModel = e.target.value; loadJobs(1); });
+document.getElementById('f-source').addEventListener('change',    e => { F.source = e.target.value;    loadJobs(1); });
+
+let sTimer;
+document.getElementById('search-input').addEventListener('input', e => {
+  clearTimeout(sTimer);
+  sTimer = setTimeout(() => { F.search = e.target.value; loadJobs(1); }, 380);
+});
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+async function init() {
+  await loadStats();
+  await loadJobs(1);
+  await loadBotStatus();
+  setInterval(loadStats, 30000);
+  setInterval(loadBotStatus, 60000);
+}
+
+init();
+</script>
+</body>
+</html>

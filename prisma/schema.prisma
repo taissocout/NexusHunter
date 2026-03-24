@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:../data/nexus.db"
+}
+
+model Job {
+  id                   Int      @id @default(autoincrement())
+  url                  String   @unique
+  title                String
+  company              String
+  location             String
+  workModel            String   @default("desconhecido")
+  jobType              String   @default("desconhecido")
+  publishedAt          String   @default("recente")
+  publishedDate        DateTime?
+  description          String   @default("")
+  hasEasyApply         Boolean  @default(false)
+  mentionsEnglish      Boolean  @default(false)
+  requiredEnglishLevel String?
+  salaryRange          String?
+  applicantCount       String?
+  source               String   @default("linkedin")
+  status               String   @default("pending")
+  aiScore              Float?
+  aiReasoning          String?
+  aiDecision           String?
+  userStatus           String   @default("novo")
+  userNotes            String?
+  appliedAt            DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model RunLog {
+  id           Int      @id @default(autoincrement())
+  startedAt    DateTime @default(now())
+  finishedAt   DateTime?
+  status       String   @default("running")
+  jobsFound    Int      @default(0)
+  jobsApproved Int      @default(0)
+  jobsRejected Int      @default(0)
+  jobsSkipped  Int      @default(0)
+  errorMessage String?
+}
